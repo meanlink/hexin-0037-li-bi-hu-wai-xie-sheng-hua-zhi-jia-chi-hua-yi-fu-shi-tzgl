@@ -20,8 +20,20 @@ def detail(conn, setup_id):
                             FROM setup_allocations a WHERE a.setup_id=s.id),'[]'::jsonb) AS allocations,
                   (SELECT to_jsonb(r)-'setup_id' || jsonb_build_object(
                       'readings_mm', ARRAY(SELECT m.slip_mm FROM retest_readings m
-                                           WHERE m.setup_id=r.setup_id ORDER BY replicate))
-                   FROM placement_retests r WHERE r.setup_id=s.id) AS retest
+                                           WHERE m.retest_id=r.id ORDER BY replicate))
+                   FROM placement_retests r
+                   WHERE r.setup_id=s.id AND r.pack_code=s.selected_pack
+                   ORDER BY r.id DESC LIMIT 1) AS retest,
+                  COALESCE((SELECT jsonb_agg(history ORDER BY history->>'id')
+                            FROM (
+                                SELECT to_jsonb(r)-'setup_id' || jsonb_build_object(
+                                    'readings_mm', ARRAY(SELECT m.slip_mm FROM retest_readings m
+                                                         WHERE m.retest_id=r.id ORDER BY replicate)
+                                ) AS history
+                                FROM placement_retests r WHERE r.setup_id=s.id
+                            ) AS per_pack),'[]'::jsonb) AS retests,
+                  COALESCE((SELECT jsonb_agg(to_jsonb(a)-'setup_id' ORDER BY a.id)
+                            FROM pack_swap_attempts a WHERE a.setup_id=s.id),'[]'::jsonb) AS swap_attempts
            FROM clip_setups s WHERE s.id=%s""", (setup_id,),
     ).fetchone()
     if row is None:

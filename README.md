@@ -33,8 +33,12 @@ API 网关在 `127.0.0.1:18386`，直连服务在 `127.0.0.1:19386`，本机数�
 
 ## 数据与模型
 
-`/equipment` 查询画板边距、纸张留白、夹垫摩擦指标和夹组几何。`/stock` 查询各规格可用量。`POST /calibrations` 由管理员登记合成观测。`POST /setups` 发起试算，`GET /setups/{id}` 读取候选、占用、复试与签字。子路由 `/hold`、`/retest`、`/sign`、`/issue` 和 `/return` 管理实物模拟交接。
+`/equipment` 查询画板边距、纸张留白、夹垫摩擦指标和夹组几何。`/stock` 查询各规格可用量。`POST /calibrations` 由管理员登记合成观测。`POST /setups` 发起试算，`GET /setups/{id}` 读取候选、占用、复试与签字。子路由 `/hold`、`/retest`、`/swap`、`/sign`、`/issue` 和 `/return` 管理实物模拟交接。
+
+### 原单换夹
+
+实物复试压坏纸边或读数超限时不另开单据：读数与纸痕按当时占用的夹组记入该夹组名下，系统在同一事务里释放旧夹并尝试换上替补夹组。替补用原试算的校准样本逐组留出（leave-one-series-out）重估：任一留出组估不出、缺风档覆盖、几何超限或最坏估值超过滑移上限，该夹组即不候补；从没有试过且有库存的夹组里，按最坏估值从低到高选用。释放旧夹与占用替补一起落定，两班并发时同一夹组只会被一单占用；换不到则释放旧夹并进入 `awaiting_swap`，补货后可由 `POST /setups/{id}/swap` 重试，重试不会重复扣库存。签字只认当前夹组通过的那次复试，历史夹组的失败记录保留且不可被追认。每次换夹的逐组估值与落选原因写入 `pack_swap_attempts`。
 
 输入为画板幅宽、纸张厚度、夹垫摩擦、纸面涂层、模拟风档、夹力和夹距。先展开二次多项式，再标准化并拟合 Huber 线性回归。最近的校准组完整保留作验证，返回绝对误差中位数、二次项个数、离群试验标记数和观测 SHA-256。模型只为有足够历史且风档落在该画板、夹垫、纸种和夹组的既有范围内的组合做推断。夹颚、画板宽度和锁定的纸边边距独立校验。复试须没有夹痕或破损、所有读数不超过上限且同组极差不超过 3 mm，再由另一位管理员签字。
 
-状态在 `domain/contracts.py`、`migrations/030_clip_allocation.sql` 和 `040_retest_signoff.sql` 中定义。认证角色见 `migrations/001_core.sql` 与路由权限。模型、库存和复试模块在 `backend/domain/`。本地开发可安装 `backend/requirements.txt` 并配置 PostgreSQL、Redis，从 `backend/` 启动 `uvicorn main:app` 与 `python -m core.queue_worker`。项目许可证见 `LICENSE`。
+状态在 `domain/contracts.py`、`migrations/030_clip_allocation.sql`、`040_retest_signoff.sql` 和 `050_pack_swap.sql` 中定义。认证角色见 `migrations/001_core.sql` 与路由权限。模型、库存、复试和换夹模块在 `backend/domain/`。本地开发可安装 `backend/requirements.txt` 并配置 PostgreSQL、Redis，从 `backend/` 启动 `uvicorn main:app` 与 `python -m core.queue_worker`。项目许可证见 `LICENSE`。

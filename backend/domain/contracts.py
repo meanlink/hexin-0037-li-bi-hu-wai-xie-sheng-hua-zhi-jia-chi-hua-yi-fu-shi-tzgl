@@ -7,7 +7,8 @@ Note = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max
 WindDial = Annotated[float, Field(ge=0.2, le=3.0, allow_inf_nan=False)]
 Slippage = Annotated[float, Field(ge=0, le=40, allow_inf_nan=False)]
 SetupState = Literal[
-    "queued", "shortlist", "blocked", "held", "awaiting_signoff", "retest_rejected", "signed", "issued", "returned",
+    "queued", "shortlist", "blocked", "held", "awaiting_signoff", "retest_rejected",
+    "awaiting_swap", "signed", "issued", "returned",
 ]
 
 

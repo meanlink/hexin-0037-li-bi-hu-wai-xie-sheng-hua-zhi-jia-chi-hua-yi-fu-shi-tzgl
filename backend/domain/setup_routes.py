@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import retests, setup_intake, setup_store, stockroom
+from core.errors import DomainError
+from domain import retests, setup_intake, setup_store, stockroom, swaps
 from domain.contracts import AllocationIn, RetestIn, SetupIn, SetupState, SignIn
 
 router = APIRouter(prefix="/setups", tags=["Page retention setups and class checkout"])
@@ -36,6 +37,15 @@ def hold(setup_id: int, body: AllocationIn, _user=Depends(allow("operator"))):
 def retest(setup_id: int, body: RetestIn, user=Depends(allow("operator"))):
     with transaction() as conn:
         return retests.record(conn, setup_store.setup(conn, setup_id, lock=True), body, user["id"])
+
+
+@router.post("/{setup_id}/swap")
+def swap(setup_id: int, user=Depends(allow("operator"))):
+    with transaction() as conn:
+        row = setup_store.setup(conn, setup_id, lock=True)
+        if row["state"] != "awaiting_swap":
+            raise DomainError(409, "Only a setup waiting for a substitute can request another swap")
+        return swaps.attempt(conn, row, user["id"])
 
 
 @router.post("/{setup_id}/sign")

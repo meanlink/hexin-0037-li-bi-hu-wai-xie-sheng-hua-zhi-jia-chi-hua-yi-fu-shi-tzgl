@@ -3,8 +3,8 @@ from domain import setup_store
 
 
 def hold(conn, row, pack_code):
-    if row["state"] != "shortlist":
-        raise DomainError(409, "Only a shortlisted setup can reserve a pack")
+    if row["state"] not in {"shortlist", "awaiting_swap"}:
+        raise DomainError(409, "Only a shortlisted setup or one awaiting a substitute can reserve a pack")
     recommendation = conn.execute(
         "SELECT reasons FROM pack_forecasts WHERE setup_id=%s AND pack_code=%s", (row["id"], pack_code),
     ).fetchone()
